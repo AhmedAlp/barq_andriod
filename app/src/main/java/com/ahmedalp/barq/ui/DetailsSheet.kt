@@ -22,7 +22,7 @@ import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -89,7 +89,7 @@ fun DetailsSheet(act: MainActivity, item: Item, live: Live?, onClose: () -> Unit
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (item.status) {
                     Status.DONE -> {
-                        Action(Icons.Filled.OpenInNew, stringResource(R.string.open)) {
+                        Action(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.open)) {
                             Notifier.openFileIntent(act, file)?.let { runCatching { act.startActivity(it) } }
                                 ?: Toast.makeText(act, R.string.file_missing, Toast.LENGTH_SHORT).show()
                         }

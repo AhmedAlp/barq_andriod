@@ -1,0 +1,17 @@
+{
+  "manifest_version": 2,
+  "name": "Barq: download button",
+  "version": "0.1.0",
+  "description": "Adds a Barq lightning button to web pages. Tap it to send the page's video, or any video, music or file it plays, to the Barq app on your phone.",
+  "browser_specific_settings": {
+    "gecko": { "id": "barq-android@ahmedalp.github.io", "strict_min_version": "115.0" },
+    "gecko_android": { "strict_min_version": "120.0" }
+  },
+  "permissions": ["webRequest", "<all_urls>", "storage", "tabs"],
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [
+    { "matches": ["http://*/*", "https://*/*"], "js": ["content.js"], "run_at": "document_idle" }
+  ],
+  "browser_action": { "default_title": "Barq", "default_popup": "popup.html", "default_icon": "icon.svg" },
+  "icons": { "48": "icon.svg", "96": "icon.svg" }
+}

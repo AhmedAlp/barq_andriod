@@ -33,8 +33,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RssFeed
@@ -47,6 +49,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -189,10 +193,19 @@ fun HomeScreen(act: MainActivity) {
                         }
                     },
                     actions = {
+                        IconButton({ act.openBrowser(null) }) { Icon(Icons.Filled.Public, stringResource(R.string.browser_short)) }
                         IconButton({ searching = true }) { Icon(Icons.Filled.Search, stringResource(R.string.search)) }
                         IconButton({ act.screen.value = Screen.FOLLOWS }) { Icon(Icons.Filled.RssFeed, stringResource(R.string.auto_follow)) }
-                        IconButton({ act.screen.value = Screen.HISTORY }) { Icon(Icons.Filled.History, stringResource(R.string.history)) }
-                        IconButton({ act.screen.value = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
+                        Box {
+                            var more by remember { mutableStateOf(false) }
+                            IconButton({ more = true }) { Icon(Icons.Filled.MoreVert, null) }
+                            DropdownMenu(more, { more = false }) {
+                                DropdownMenuItem({ Text(stringResource(R.string.history)) }, { more = false; act.screen.value = Screen.HISTORY },
+                                    leadingIcon = { Icon(Icons.Filled.History, null) })
+                                DropdownMenuItem({ Text(stringResource(R.string.settings)) }, { more = false; act.screen.value = Screen.SETTINGS },
+                                    leadingIcon = { Icon(Icons.Filled.Settings, null) })
+                            }
+                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 )
@@ -252,7 +265,7 @@ fun HomeScreen(act: MainActivity) {
                 }
             }
             if (shown.isEmpty()) {
-                item(key = "empty") { EmptyState(items.isEmpty()) }
+                item(key = "empty") { EmptyState(items.isEmpty()) { act.openBrowser(null) } }
             }
             if (groupByDay) {
                 val today = dayStart(0)
@@ -293,7 +306,7 @@ fun HomeScreen(act: MainActivity) {
             m.remove(selected, withFile); selected = emptySet(); confirmDelete = false
         }
     }
-    act.addUrl.value?.let { url -> AddSheet(act, url) { act.addUrl.value = null } }
+    act.addUrl.value?.let { url -> AddSheet(act, url) { act.addUrl.value = null; act.addHeaders = emptyMap() } }
     act.openItem.value?.let { id ->
         val item = items.firstOrNull { it.id == id }
         if (item == null) act.openItem.value = null
@@ -402,7 +415,7 @@ private fun DayHeader(title: String, count: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun EmptyState(nothingYet: Boolean) {
+private fun EmptyState(nothingYet: Boolean, onBrowser: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         BarqLogo(88.dp)
         Spacer(Modifier.height(16.dp))
@@ -411,6 +424,10 @@ private fun EmptyState(nothingYet: Boolean) {
             Spacer(Modifier.height(6.dp))
             Text(stringResource(R.string.empty_hint), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
+            androidx.compose.material3.FilledTonalButton(onBrowser) {
+                Icon(Icons.Filled.Public, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.browser_open))
+            }
         }
     }
 }
@@ -481,7 +498,7 @@ private fun ItemRow(act: MainActivity, item: Item, live: Live?, selecting: Boole
                 Status.FAILED -> IconButton({ m.retry(item.id) }) { Icon(Icons.Filled.Refresh, stringResource(R.string.retry), tint = MaterialTheme.colorScheme.error) }
                 Status.DONE -> IconButton({
                     Notifier.openFileIntent(act, File(item.path))?.let { runCatching { act.startActivity(it) } }
-                }) { Icon(Icons.Filled.OpenInNew, stringResource(R.string.open), tint = BarqColors.Ok) }
+                }) { Icon(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.open), tint = BarqColors.Ok) }
                 Status.PROCESSING -> Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
             }
         }

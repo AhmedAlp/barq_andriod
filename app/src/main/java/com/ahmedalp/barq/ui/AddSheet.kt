@@ -251,7 +251,7 @@ private fun analyze(act: MainActivity, url: String): Look {
         }
     }
     val info = try {
-        val headers = Http.cookiesFor(url)?.let { mapOf("Cookie" to it) } ?: emptyMap()
+        val headers = act.addHeaders + (Http.cookiesFor(url)?.let { mapOf("Cookie" to it) } ?: emptyMap())
         probeUrl(Http.client, url, headers)
     } catch (e: Throwable) {
         // Some servers refuse range probes: let yt-dlp try, then report.
@@ -278,7 +278,7 @@ private fun start(
     url ?: return
     when (look) {
         is Look.File -> {
-            m.add(url, Kind.FILE, title = name, fileName = Naming.sanitize(name.ifBlank { look.info.filename }), paused = paused,
+            m.add(url, Kind.FILE, title = name, fileName = Naming.sanitize(name.ifBlank { look.info.filename }), paused = paused, headers = act.addHeaders,
                 total = look.info.size, connections = if (connections != act.barq.settings.connections) connections else 0)
         }
         is Look.Vid -> {
@@ -289,7 +289,7 @@ private fun start(
                 info.entries.firstOrNull()?.let { e -> m.add(e.url, Kind.VIDEO, title = e.title, height = height, audio = audio, paused = paused) }
             } else {
                 val total = if (audio.isNotEmpty()) info.audioSize else info.qualities.firstOrNull { it.height == height }?.size ?: -1
-                m.add(info.url, Kind.VIDEO, title = info.title, height = height, audio = audio, thumbnail = info.thumbnail, paused = paused, total = if (total > 0) total else -1)
+                m.add(info.url, Kind.VIDEO, title = info.title, height = height, audio = audio, thumbnail = info.thumbnail, paused = paused, headers = act.addHeaders, total = if (total > 0) total else -1)
             }
         }
         else -> {}

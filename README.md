@@ -26,6 +26,10 @@ offers the update by itself.
 - English, Arabic (right-to-left) and Turkish, the Barq logo, dark and light themes.
 - Updates itself and yt-dlp.
 
+**Download button while browsing**
+- **Barq browser** (globe button on the main screen, or long-press the app icon): browse any site; when a page plays a video, music or stream, the lightning button shows it and downloads it. Long-press a link or image to download it. Blocks the worst pop-up ad networks. Sign-ins made here also work for downloads and auto-follow.
+- **Firefox add-on** (`firefox-addon/`): Chrome on Android has no add-ons, Firefox does. The add-on puts the same lightning button on pages and hands the link to the app through a `barq://download?url=…` link. Firefox only installs add-ons signed by Mozilla: add `AMO_API_KEY` and `AMO_API_SECRET` (from addons.mozilla.org > Developer Hub > Manage API keys) as repository secrets and CI signs it into **Barq-Firefox.xpi**. In Firefox: Settings > About Firefox, tap the logo 5 times, then Settings > Install add-on from file.
+
 **Only on the phone**
 - **Share to Barq** from any app (browser, YouTube, Instagram…), and "Open with Barq" for file links.
 - **Wi-Fi only** and **only while charging**: downloads wait and continue by themselves.

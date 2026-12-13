@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -23,7 +24,7 @@ import androidx.core.content.ContextCompat
 import com.ahmedalp.barq.barq
 import com.ahmedalp.barq.follow.Follows
 
-enum class Screen { HOME, SETTINGS, FOLLOWS, HISTORY }
+enum class Screen { HOME, SETTINGS, FOLLOWS, HISTORY, BROWSER }
 
 class MainActivity : AppCompatActivity() {
     /** A link waiting to be shown in the Add sheet (from Share, the tile, the widget or the clipboard card). */
@@ -31,6 +32,9 @@ class MainActivity : AppCompatActivity() {
     val openItem = mutableStateOf<String?>(null)
     val clipOffer = mutableStateOf<String?>(null)
     val screen = mutableStateOf(Screen.HOME)
+    val browser by lazy { BrowserState(this) }
+    /** Headers that come with [addUrl] (the page as Referer, from the Firefox add-on). */
+    var addHeaders: Map<String, String> = emptyMap()
     private var readClipOnFocus = false
 
     private val askPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
@@ -53,6 +57,7 @@ class MainActivity : AppCompatActivity() {
                         Screen.SETTINGS -> SettingsScreen(this@MainActivity) { screen.value = Screen.HOME }
                         Screen.FOLLOWS -> FollowScreen(this@MainActivity) { screen.value = Screen.HOME }
                         Screen.HISTORY -> HistoryScreen(this@MainActivity) { screen.value = Screen.HOME }
+                        Screen.BROWSER -> BrowserScreen(this@MainActivity) { screen.value = Screen.HOME }
                     }
                 }
             }
@@ -79,11 +84,30 @@ class MainActivity : AppCompatActivity() {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
                 extractUrl(text)?.let { show(it) }
             }
-            Intent.ACTION_VIEW -> intent.dataString?.let { if (it.startsWith("http")) show(it) }
+            Intent.ACTION_VIEW -> {
+                val data = intent.data
+                if (data?.scheme == "barq") {
+                    // barq://download?url=… from the Firefox add-on or a link; barq://open?url=… opens the Barq browser.
+                    val target = data.getQueryParameter("url") ?: data.toString().substringAfter("url=", "").let { Uri.decode(it) }
+                    if (target.startsWith("http")) {
+                        if (data.host == "open") openBrowser(target)
+                        else {
+                            addHeaders = data.getQueryParameter("referer")?.takeIf { it.startsWith("http") }?.let { mapOf("Referer" to it) } ?: emptyMap()
+                            show(target)
+                        }
+                    }
+                } else intent.dataString?.let { if (it.startsWith("http")) show(it) }
+            }
+            ACTION_BROWSER -> openBrowser(null)
             ACTION_ADD_CLIPBOARD -> readClipOnFocus = true // Android only lets us read the clipboard once we have focus
         }
         intent.getStringExtra(EXTRA_ITEM)?.let { openItem.value = it; screen.value = Screen.HOME }
         intent.action = null
+    }
+
+    fun openBrowser(url: String?) {
+        screen.value = Screen.BROWSER
+        if (url != null) browser.load(url)
     }
 
     private fun show(url: String) {
@@ -118,6 +142,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val ACTION_ADD_CLIPBOARD = "com.ahmedalp.barq.ADD_CLIPBOARD"
+        const val ACTION_BROWSER = "com.ahmedalp.barq.BROWSER"
         const val EXTRA_ITEM = "item"
         private val URL = Regex("https?://[^\\s<>\"']+", RegexOption.IGNORE_CASE)
         fun extractUrl(text: String): String? = URL.find(text)?.value?.trimEnd('.', ',', ')', ']', '!', '?')

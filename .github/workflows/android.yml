@@ -43,6 +43,23 @@ jobs:
           echo "${GITHUB_RUN_NUMBER}" > out/version.txt
           ls -la out
 
+      - name: Firefox add-on
+        env:
+          AMO_API_KEY: ${{ secrets.AMO_API_KEY }}
+          AMO_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+        run: |
+          # Version follows the build number so every signed upload is new.
+          jq --arg v "0.1.${GITHUB_RUN_NUMBER}" '.version = $v' firefox-addon/manifest.json > /tmp/m.json && mv /tmp/m.json firefox-addon/manifest.json
+          (cd firefox-addon && zip -qr ../out/Barq-Firefox-unsigned.xpi .)
+          if [ -n "$AMO_API_KEY" ]; then
+            npx --yes web-ext@8 sign --channel=unlisted --source-dir firefox-addon --artifacts-dir xpi \
+              --api-key "$AMO_API_KEY" --api-secret "$AMO_API_SECRET" --approval-timeout 600000 \
+              && cp xpi/*.xpi out/Barq-Firefox.xpi || echo "::warning::Mozilla didn't sign the add-on this time"
+          else
+            echo "::notice::Add AMO_API_KEY and AMO_API_SECRET secrets to get a signed add-on for Firefox on Android"
+          fi
+          ls -la out
+
       - uses: actions/upload-artifact@v4
         with:
           name: Barq-Android
@@ -57,4 +74,4 @@ jobs:
           git push -f origin latest
           gh release delete latest --yes --cleanup-tag=false || true
           gh release create latest out/* --prerelease --title "Barq for Android $V (latest)" \
-            --notes "Newest build from main ($V, commit ${GITHUB_SHA::7}). Most phones: **Barq-arm64.apk**. Not sure? **Barq-universal.apk** works on every phone."
+            --notes "Newest build from main ($V, commit ${GITHUB_SHA::7}). Most phones: **Barq-arm64.apk**. Not sure? **Barq-universal.apk** works on every phone. Firefox add-on (download button on pages): **Barq-Firefox.xpi**."
