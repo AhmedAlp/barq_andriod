@@ -192,10 +192,22 @@ S = {
     "found_audio": ("Audio file", "ملف صوتي", "Ses dosyası"),
     "found_video": ("Video file", "ملف فيديو", "Video dosyası"),
     "found_none": ("Nothing playing yet. Start the video on the page, then tap the button again.", "لا شيء قيد التشغيل بعد. شغّل الفيديو في الصفحة ثم اضغط الزر مرة أخرى.", "Henüz oynayan bir şey yok. Sayfadaki videoyu başlat, sonra düğmeye tekrar dokun."),
+    "ad_blocker": ("Ad blocker", "مانع الإعلانات", "Reklam engelleyici"),
+    "ad_blocker_off": ("The ad blocker is off", "مانع الإعلانات متوقف", "Reklam engelleyici kapalı"),
+    "ad_off_site": ("Turn off on %1$s", "إيقافه في %1$s", "%1$s için kapat"),
+    "ad_on_site": ("Turn on for %1$s", "تشغيله في %1$s", "%1$s için aç"),
+    "ad_off_all": ("Turn off everywhere", "إيقافه في كل المواقع", "Her yerde kapat"),
+    "ad_on_all": ("Turn on everywhere", "تشغيله في كل المواقع", "Her yerde aç"),
+    "popup_blocked": ("Stopped an ad from opening: %1$s", "مُنع إعلان من الفتح: %1$s", "Bir reklamın açılması engellendi: %1$s"),
+    "ad_block_setting": ("Block ads and pop-ups in the Barq browser", "حظر الإعلانات والنوافذ المنبثقة في متصفح برق", "Barq tarayıcısında reklamları ve açılır pencereleri engelle"),
+    "ad_block_desc": ("Also stops new tabs and redirects that open when you tap play", "ويمنع أيضًا الألسنة الجديدة وإعادة التوجيه عند الضغط على تشغيل", "Oynat'a dokununca açılan yeni sekmeleri ve yönlendirmeleri de durdurur"),
 }
 
 # Plurals: English one/other, Arabic zero/one/two/few/many/other, Turkish one/other.
 P = {
+    "n_blocked": (("%1$d ad blocked on this page", "%1$d ads blocked on this page"),
+                  ("لم يُحظر شيء في هذه الصفحة", "حُظر إعلان واحد في هذه الصفحة", "حُظر إعلانان في هذه الصفحة", "حُظرت %1$d إعلانات في هذه الصفحة", "حُظر %1$d إعلانًا في هذه الصفحة", "حُظر %1$d إعلان في هذه الصفحة"),
+                  ("Bu sayfada %1$d reklam engellendi", "Bu sayfada %1$d reklam engellendi")),
     "n_found": (("%1$d found on the page", "%1$d found on the page"),
                 ("لم يُعثر على شيء", "عُثر على عنصر واحد", "عُثر على عنصرين", "عُثر على %1$d عناصر", "عُثر على %1$d عنصرًا", "عُثر على %1$d عنصر"),
                 ("Sayfada %1$d öğe bulundu", "Sayfada %1$d öğe bulundu")),

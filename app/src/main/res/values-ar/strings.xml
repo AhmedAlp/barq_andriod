@@ -184,6 +184,23 @@
     <string name="found_audio">ملف صوتي</string>
     <string name="found_video">ملف فيديو</string>
     <string name="found_none">لا شيء قيد التشغيل بعد. شغّل الفيديو في الصفحة ثم اضغط الزر مرة أخرى.</string>
+    <string name="ad_blocker">مانع الإعلانات</string>
+    <string name="ad_blocker_off">مانع الإعلانات متوقف</string>
+    <string name="ad_off_site">إيقافه في %1$s</string>
+    <string name="ad_on_site">تشغيله في %1$s</string>
+    <string name="ad_off_all">إيقافه في كل المواقع</string>
+    <string name="ad_on_all">تشغيله في كل المواقع</string>
+    <string name="popup_blocked">مُنع إعلان من الفتح: %1$s</string>
+    <string name="ad_block_setting">حظر الإعلانات والنوافذ المنبثقة في متصفح برق</string>
+    <string name="ad_block_desc">ويمنع أيضًا الألسنة الجديدة وإعادة التوجيه عند الضغط على تشغيل</string>
+    <plurals name="n_blocked">
+        <item quantity="zero">لم يُحظر شيء في هذه الصفحة</item>
+        <item quantity="one">حُظر إعلان واحد في هذه الصفحة</item>
+        <item quantity="two">حُظر إعلانان في هذه الصفحة</item>
+        <item quantity="few">حُظرت %1$d إعلانات في هذه الصفحة</item>
+        <item quantity="many">حُظر %1$d إعلانًا في هذه الصفحة</item>
+        <item quantity="other">حُظر %1$d إعلان في هذه الصفحة</item>
+    </plurals>
     <plurals name="n_found">
         <item quantity="zero">لم يُعثر على شيء</item>
         <item quantity="one">عُثر على عنصر واحد</item>

@@ -184,6 +184,19 @@
     <string name="found_audio">Audio file</string>
     <string name="found_video">Video file</string>
     <string name="found_none">Nothing playing yet. Start the video on the page, then tap the button again.</string>
+    <string name="ad_blocker">Ad blocker</string>
+    <string name="ad_blocker_off">The ad blocker is off</string>
+    <string name="ad_off_site">Turn off on %1$s</string>
+    <string name="ad_on_site">Turn on for %1$s</string>
+    <string name="ad_off_all">Turn off everywhere</string>
+    <string name="ad_on_all">Turn on everywhere</string>
+    <string name="popup_blocked">Stopped an ad from opening: %1$s</string>
+    <string name="ad_block_setting">Block ads and pop-ups in the Barq browser</string>
+    <string name="ad_block_desc">Also stops new tabs and redirects that open when you tap play</string>
+    <plurals name="n_blocked">
+        <item quantity="one">%1$d ad blocked on this page</item>
+        <item quantity="other">%1$d ads blocked on this page</item>
+    </plurals>
     <plurals name="n_found">
         <item quantity="one">%1$d found on the page</item>
         <item quantity="other">%1$d found on the page</item>

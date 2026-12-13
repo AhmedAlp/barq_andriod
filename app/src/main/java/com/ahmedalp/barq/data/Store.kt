@@ -74,6 +74,11 @@ class Settings(context: Context) {
     var theme: String get() = str("theme", "system"); set(v) = setStr("theme", v)
     /** 0 = best */
     var videoHeight: Int get() = int("video_height", 1080); set(v) = setInt("video_height", v)
+    var adBlock: Boolean get() = bool("ad_block", true); set(v) = setBool("ad_block", v)
+    /** Sites where the ad blocker is off (because it broke something there). */
+    var adAllow: Set<String>
+        get() = p.getStringSet("ad_allow", emptySet()) ?: emptySet()
+        set(v) { p.edit().putStringSet("ad_allow", v).apply(); bump() }
     var lastClip: String get() = str("last_clip", ""); set(v) { p.edit().putString("last_clip", v).apply() }
     var lastYtdlpUpdate: Long get() = p.getLong("ytdlp_update", 0); set(v) { p.edit().putLong("ytdlp_update", v).apply() }
     var lastAppCheck: Long get() = p.getLong("app_check", 0); set(v) { p.edit().putLong("app_check", v).apply() }

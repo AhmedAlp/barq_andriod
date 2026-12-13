@@ -42,6 +42,10 @@ class BarqApp : Application() {
                 runCatching { Updater.check(this@BarqApp) }
             }
         }
+        scope.launch(Dispatchers.IO) {
+            com.ahmedalp.barq.core.AdBlock.load(this@BarqApp)
+            runCatching { com.ahmedalp.barq.core.AdBlock.refresh(this@BarqApp) }
+        }
         manager.start()
         FollowWorker.schedule(this)
     }

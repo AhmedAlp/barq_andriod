@@ -184,6 +184,19 @@
     <string name="found_audio">Ses dosyası</string>
     <string name="found_video">Video dosyası</string>
     <string name="found_none">Henüz oynayan bir şey yok. Sayfadaki videoyu başlat, sonra düğmeye tekrar dokun.</string>
+    <string name="ad_blocker">Reklam engelleyici</string>
+    <string name="ad_blocker_off">Reklam engelleyici kapalı</string>
+    <string name="ad_off_site">%1$s için kapat</string>
+    <string name="ad_on_site">%1$s için aç</string>
+    <string name="ad_off_all">Her yerde kapat</string>
+    <string name="ad_on_all">Her yerde aç</string>
+    <string name="popup_blocked">Bir reklamın açılması engellendi: %1$s</string>
+    <string name="ad_block_setting">Barq tarayıcısında reklamları ve açılır pencereleri engelle</string>
+    <string name="ad_block_desc">Oynat\'a dokununca açılan yeni sekmeleri ve yönlendirmeleri de durdurur</string>
+    <plurals name="n_blocked">
+        <item quantity="one">Bu sayfada %1$d reklam engellendi</item>
+        <item quantity="other">Bu sayfada %1$d reklam engellendi</item>
+    </plurals>
     <plurals name="n_found">
         <item quantity="one">Sayfada %1$d öğe bulundu</item>
         <item quantity="other">Sayfada %1$d öğe bulundu</item>

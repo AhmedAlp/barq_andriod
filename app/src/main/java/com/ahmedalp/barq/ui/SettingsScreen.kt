@@ -100,6 +100,8 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
                 Toggle(stringResource(R.string.notify_done), null, s.notifyDone) { s.notifyDone = it }
                 BatteryRow(act)
 
+                Toggle(stringResource(R.string.ad_block_setting), stringResource(R.string.ad_block_desc), s.adBlock) { s.adBlock = it }
+
                 Section(stringResource(R.string.s_video))
                 Choice(stringResource(R.string.default_quality), listOf(0 to stringResource(R.string.best), 2160 to "4K", 1080 to "1080p", 720 to "720p", 480 to "480p"),
                     s.videoHeight) { s.videoHeight = it }

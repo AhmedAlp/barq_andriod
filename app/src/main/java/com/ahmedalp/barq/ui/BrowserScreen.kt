@@ -51,6 +51,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.GppBad
 import androidx.compose.material.icons.filled.Stream
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
@@ -74,6 +76,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -125,6 +128,21 @@ class BrowserState(private val act: MainActivity) {
     var custom by mutableStateOf<View?>(null)
     private var customCallback: WebChromeClient.CustomViewCallback? = null
     var longPress by mutableStateOf<Pair<String, Boolean>?>(null) // (url, isImage)
+    /** A pop-up or redirect that was stopped, shown in a bar with "Open". */
+    var stopped by mutableStateOf<String?>(null)
+    var blockedCount by mutableIntStateOf(0)
+    private var lastTapHref: String? = null
+    private var lastTapAt = 0L
+
+    private fun blocking(): Boolean {
+        val s = act.barq.settings
+        return s.adBlock && Watch.host(pageUrl.ifBlank { url }) !in s.adAllow
+    }
+
+    private fun site(u: String): String {
+        val parts = Watch.host(u).split('.')
+        return if (parts.size >= 2) parts.takeLast(2).joinToString(".") else Watch.host(u)
+    }
     val found = mutableStateListOf<Sniffed>()
     private val main = Handler(Looper.getMainLooper())
     private var pageUrl = ""
@@ -141,8 +159,8 @@ class BrowserState(private val act: MainActivity) {
             settings.useWideViewPort = true
             settings.builtInZoomControls = true
             settings.displayZoomControls = false
-            settings.javaScriptCanOpenWindowsAutomatically = false // no pop-up ads
-            settings.setSupportMultipleWindows(false)
+            settings.javaScriptCanOpenWindowsAutomatically = false // pop-ups without a tap are dropped
+            settings.setSupportMultipleWindows(true) // pop-ups after a tap come to onCreateWindow, where they're stopped
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
@@ -151,6 +169,15 @@ class BrowserState(private val act: MainActivity) {
             setDownloadListener { dlUrl, ua, disposition, mime, length ->
                 val name = URLUtil.guessFileName(dlUrl, disposition, mime)
                 startFile(dlUrl, name, ua, length)
+            }
+            setOnTouchListener { v, e ->
+                if (e.action == android.view.MotionEvent.ACTION_UP) {
+                    // Remember which link (if any) was tapped: a page that jumps elsewhere on a tap is an ad redirect.
+                    val h = (v as WebView).hitTestResult
+                    lastTapHref = if (h.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || h.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) h.extra else null
+                    lastTapAt = System.currentTimeMillis()
+                }
+                false
             }
             setOnLongClickListener {
                 val h = hitTestResult
@@ -211,12 +238,17 @@ class BrowserState(private val act: MainActivity) {
 
     private inner class Client : WebViewClient() {
         override fun onPageStarted(view: WebView, u: String, favicon: Bitmap?) {
-            if (Watch.normalize(u) != Watch.normalize(pageUrl)) found.clear()
+            if (Watch.normalize(u) != Watch.normalize(pageUrl)) { found.clear(); blockedCount = 0 }
             pageUrl = u; url = u; refreshNav()
+        }
+
+        override fun onPageCommitVisible(view: WebView, u: String) {
+            if (blocking()) view.evaluateJavascript(AdBlock.CLEAN_JS, null)
         }
 
         override fun onPageFinished(view: WebView, u: String) {
             url = u; title = view.title ?: ""; refreshNav()
+            if (blocking()) view.evaluateJavascript(AdBlock.CLEAN_JS, null)
             CookieManager.getInstance().flush()
         }
 
@@ -227,7 +259,18 @@ class BrowserState(private val act: MainActivity) {
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val u = request.url.toString()
-            if (u.startsWith("http://") || u.startsWith("https://")) return false
+            if (u.startsWith("http://") || u.startsWith("https://")) {
+                if (!request.isForMainFrame || !blocking()) return false
+                val current = pageUrl.ifBlank { url }
+                if (current.isBlank() || site(u) == site(current)) return false
+                // Leaving the site: fine when the user tapped that link, or the server redirected.
+                if (AdBlock.isBlocked(request.url.host)) { stop(u); return true }
+                val tapped = lastTapHref?.let { Watch.normalize(it) == Watch.normalize(u) } == true
+                if (tapped || request.isRedirect) return false
+                if (System.currentTimeMillis() - lastTapAt < 4000) { stop(u); return true } // a tap on "play" that jumps to another site
+                return false
+            }
+            if (blocking() && System.currentTimeMillis() - lastTapAt > 4000) return true // app links pages open by themselves
             // intent:, market:, whatsapp: … open in their app when there is one.
             try {
                 val i = if (u.startsWith("intent:")) Intent.parseUri(u, Intent.URI_INTENT_SCHEME) else Intent(Intent.ACTION_VIEW, Uri.parse(u))
@@ -241,7 +284,8 @@ class BrowserState(private val act: MainActivity) {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val u = request.url
             val host = (u.host ?: "").lowercase()
-            if (AD_HOSTS.any { host == it || host.endsWith(".$it") }) {
+            if (blocking() && AdBlock.isBlocked(host) && host != Uri.parse(pageUrl).host) {
+                main.post { blockedCount++ }
                 return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
             }
             sniff(u.toString(), request.requestHeaders["Accept"])
@@ -270,7 +314,33 @@ class BrowserState(private val act: MainActivity) {
         }
     }
 
+    private fun stop(u: String) {
+        main.post { stopped = u; blockedCount++ }
+    }
+
     private inner class Chrome : WebChromeClient() {
+        /** New tabs/windows (the classic "tap play, an ad opens"): never opened by themselves. */
+        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {
+            val href = view.hitTestResult.extra
+            val catcher = WebView(act)
+            catcher.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean { handle(r.url.toString()); return true }
+                override fun onPageStarted(v: WebView, u: String, favicon: Bitmap?) { handle(u) }
+                private var done = false
+                private fun handle(u: String) {
+                    if (done || u == "about:blank") return
+                    done = true
+                    main.post { try { catcher.destroy() } catch (_: Throwable) {} }
+                    if (!blocking() || (href != null && Watch.normalize(href) == Watch.normalize(u) && !AdBlock.isBlocked(Uri.parse(u).host))) {
+                        main.post { load(u) } // a real "open in new tab" link: open it here
+                    } else stop(u)
+                }
+            }
+            (resultMsg.obj as WebView.WebViewTransport).webView = catcher
+            resultMsg.sendToTarget()
+            return true
+        }
+
         override fun onProgressChanged(view: WebView, newProgress: Int) { progress = newProgress }
         override fun onReceivedTitle(view: WebView, t: String?) { title = t ?: "" }
         override fun onShowCustomView(view: View, callback: CustomViewCallback) {
@@ -280,14 +350,6 @@ class BrowserState(private val act: MainActivity) {
     }
 
     companion object {
-        /** A short list of the worst ad and pop-up networks (film sites are full of them). */
-        val AD_HOSTS = listOf(
-            "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com", "popads.net",
-            "popcash.net", "propellerads.com", "adsterra.com", "exoclick.com", "juicyads.com", "trafficjunky.net",
-            "onclickads.net", "adcash.com", "hilltopads.net", "a-ads.com", "mgid.com", "taboola.com", "outbrain.com",
-            "revcontent.com", "clickadu.com", "pushcrew.com", "onesignal.com", "admaven.com", "ad-maven.com",
-            "highperformanceformat.com", "profitablegatecpm.com", "effectivegatecpm.com",
-        )
         val QUICK = listOf(
             "YouTube" to "https://m.youtube.com", "Instagram" to "https://www.instagram.com", "TikTok" to "https://www.tiktok.com",
             "X" to "https://x.com", "Facebook" to "https://m.facebook.com", "Reddit" to "https://www.reddit.com",
@@ -341,6 +403,37 @@ fun BrowserScreen(act: MainActivity, onBack: () -> Unit) {
                     ),
                 )
                 if (b.url.isNotEmpty()) {
+                    val s = act.barq.settings
+                    val sv by s.version.collectAsState()
+                    val siteHost = Watch.host(b.url)
+                    val on = remember(sv, siteHost) { s.adBlock && siteHost !in s.adAllow }
+                    var shield by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton({ shield = true }) {
+                            BadgedBox(badge = { if (on && b.blockedCount > 0) Badge { Text(if (b.blockedCount > 99) "99+" else b.blockedCount.toString()) } }) {
+                                Icon(if (on) Icons.Filled.Shield else Icons.Filled.GppBad, stringResource(R.string.ad_blocker),
+                                    tint = if (on) BarqColors.Ok else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        DropdownMenu(shield, { shield = false }) {
+                            Text(
+                                if (!s.adBlock) stringResource(R.string.ad_blocker_off)
+                                else pluralStringResource(R.plurals.n_blocked, b.blockedCount, b.blockedCount),
+                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (s.adBlock) DropdownMenuItem(
+                                { Text(stringResource(if (on) R.string.ad_off_site else R.string.ad_on_site, siteHost)) },
+                                {
+                                    shield = false
+                                    s.adAllow = if (on) s.adAllow + siteHost else s.adAllow - siteHost
+                                    b.webView.reload()
+                                })
+                            DropdownMenuItem(
+                                { Text(stringResource(if (s.adBlock) R.string.ad_off_all else R.string.ad_on_all)) },
+                                { shield = false; s.adBlock = !s.adBlock; b.webView.reload() })
+                        }
+                    }
                     IconButton({ b.webView.reload() }) { Icon(Icons.Filled.Refresh, stringResource(R.string.reload)) }
                 }
                 Box {
@@ -380,6 +473,23 @@ fun BrowserScreen(act: MainActivity, onBack: () -> Unit) {
                         modifier = Modifier.size(58.dp).clip(CircleShape).background(BarqColors.Gradient)) {
                         Box(contentAlignment = Alignment.Center) { BarqLogoBolt(30.dp) }
                     }
+                }
+            }
+        }
+
+        b.stopped?.let { u ->
+            androidx.compose.runtime.LaunchedEffect(u) { kotlinx.coroutines.delay(8000); if (b.stopped == u) b.stopped = null }
+            Card(
+                Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 12.dp, end = 90.dp, bottom = 22.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface),
+            ) {
+                Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Shield, null, tint = BarqColors.Ok, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.popup_blocked, Watch.host(u)), Modifier.weight(1f, fill = false),
+                        color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                    TextButton({ b.stopped = null; b.load(u) }) { Text(stringResource(R.string.open), color = MaterialTheme.colorScheme.inversePrimary) }
                 }
             }
         }
