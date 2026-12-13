@@ -113,6 +113,13 @@ class MainActivity : AppCompatActivity() {
     /** What the add-on saw the browser send with the file: the site checks these before serving it. */
     private fun headersFrom(data: Uri): Map<String, String> {
         val h = mutableMapOf<String, String>()
+        // All the other headers the player sent (accept, sec-fetch-*, x-…), replayed as they were.
+        data.getQueryParameter("headers")?.let { json ->
+            try {
+                val o = org.json.JSONObject(json)
+                for (k in o.keys()) if (SAFE_HEADER.matches(k)) h[k] = o.optString(k).replace(Regex("[\r\n]"), "")
+            } catch (_: Exception) {}
+        }
         data.getQueryParameter("referer")?.takeIf { it.startsWith("http") }?.let { h["Referer"] = it }
         data.getQueryParameter("origin")?.takeIf { it.startsWith("http") }?.let { h["Origin"] = it }
         data.getQueryParameter("ua")?.takeIf { it.isNotBlank() }?.let { h["User-Agent"] = it }
@@ -172,6 +179,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private val SAFE_HEADER = Regex("[A-Za-z0-9-]{1,64}")
         const val ACTION_ADD_CLIPBOARD = "com.ahmedalp.barq.ADD_CLIPBOARD"
         const val ACTION_BROWSER = "com.ahmedalp.barq.BROWSER"
         const val EXTRA_ITEM = "item"

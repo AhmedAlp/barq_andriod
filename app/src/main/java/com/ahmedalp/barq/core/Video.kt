@@ -76,7 +76,12 @@ object Video {
         val r = YoutubeDLRequest(url)
         headers["Referer"]?.let { r.addOption("--referer", it) }
         headers["User-Agent"]?.let { r.addOption("--user-agent", it) }
-        headers["Origin"]?.let { r.addOption("--add-header", "Origin:$it") }
+        // Everything else the browser sent, as it sent it. These also replace yt-dlp's own page-style defaults
+        // (Accept: text/html, Sec-Fetch-Mode: navigate) that stream servers can refuse.
+        for ((k, v) in headers) {
+            if (k.equals("Referer", true) || k.equals("User-Agent", true) || k.equals("Cookie", true) || v.isBlank()) continue
+            r.addOption("--add-header", "$k:$v")
+        }
         // Cookies go in a cookie file, never as a "Cookie:" header: yt-dlp parses that header itself and
         // crashes (a bare Python traceback) on cookie names it reads as attributes, such as "expires" or "path".
         val cookies = headers["Cookie"] ?: Http.cookiesFor(url)

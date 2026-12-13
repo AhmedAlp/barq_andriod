@@ -5,6 +5,7 @@
 const found = new Map(); // tabId -> [{url, kind, referer, origin, cookie, ua}]
 const sent = new Map(); // requestId -> {referer, origin, cookie}
 const MEDIA = /\.(mp4|m4v|webm|mkv|mov|3gp|mp3|m4a|aac|ogg|opus|flac|wav|m3u8|mpd)(\?|$)/i;
+const DROP = /^(host|connection|content-length|accept-encoding|range|if-.*|te|priority|upgrade-insecure-requests|keep-alive|proxy-.*|cookie|referer|origin|user-agent)$/i;
 const SKIP = /googlevideo\.com|\/seg[-_]?\d|\/frag|\/chunk|range=|preview|thumb|sprite/i;
 
 function kindOf(url, type) {
@@ -32,13 +33,16 @@ function remember(d, type) {
   const entry = {
     url,
     kind,
-    referer: h.referer || frame,
-    origin: h.origin || originOf(frame),
+    // With the real headers known, send only what the browser sent: a made-up referer can itself get a 403.
+    referer: h.exact ? h.referer : frame,
+    origin: h.exact ? h.origin : originOf(frame),
     cookie: h.cookie || "",
     ua: navigator.userAgent,
+    headers: h.headers || null,
+    exact: !!h.exact,
   };
   const old = list.find((x) => x.url.split("?")[0] === key);
-  if (old) { if (!old.cookie && entry.cookie) Object.assign(old, entry); return; }
+  if (old) { if ((!old.exact && entry.exact) || (!old.cookie && entry.cookie)) Object.assign(old, entry); return; }
   if (kind === "stream" && list.some((x) => x.kind === "stream")) return; // the first playlist is the master
   list.push(entry);
   if (list.length > 60) list.shift();
@@ -59,7 +63,13 @@ browser.webRequest.onSendHeaders.addListener(
     if (d.tabId < 0 || d.type === "main_frame" || d.type === "sub_frame") return;
     if (!MEDIA.test(d.url) && d.type !== "media" && d.type !== "xmlhttprequest") return;
     const get = (n) => ((d.requestHeaders || []).find((x) => x.name.toLowerCase() === n) || {}).value || "";
-    sent.set(d.requestId, { referer: get("referer"), origin: get("origin"), cookie: get("cookie") });
+    // Every header the player really sent, so Barq can send the very same request. Servers that hand out
+    // short-lived stream links (403 otherwise) compare more than the referer: accept, sec-fetch-*, custom x- headers.
+    const all = {};
+    for (const x of d.requestHeaders || []) {
+      if (!DROP.test(x.name) && x.value != null) all[x.name] = x.value;
+    }
+    sent.set(d.requestId, { referer: get("referer"), origin: get("origin"), cookie: get("cookie"), headers: all, exact: true });
     if (sent.size > 400) sent.delete(sent.keys().next().value);
     if (MEDIA.test(d.url)) remember(d, "");
   },
@@ -88,7 +98,11 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 
 // Builds the link that hands a found file to Barq. direct=1 starts the download at once.
 function barqLink(x, page, title) {
-  const q = new URLSearchParams({ url: x.url, referer: x.referer || page, title: (title || "").slice(0, 200), page });
+  const q = new URLSearchParams({ url: x.url, title: (title || "").slice(0, 200), page });
+  const ref = x.exact ? x.referer : (x.referer || page);
+  if (ref) q.set("referer", ref);
+  if (x.exact) q.set("exact", "1");
+  if (x.headers && Object.keys(x.headers).length) q.set("headers", JSON.stringify(x.headers));
   if (x.kind) { q.set("kind", x.kind); q.set("direct", "1"); }
   if (x.origin) q.set("origin", x.origin);
   if (x.ua) q.set("ua", x.ua);
