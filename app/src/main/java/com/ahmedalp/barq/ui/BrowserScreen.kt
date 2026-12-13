@@ -129,8 +129,10 @@ class BrowserState(private val act: MainActivity) {
     private val main = Handler(Looper.getMainLooper())
     private var pageUrl = ""
 
+    val webView: WebView by lazy { create() }
+
     @SuppressLint("SetJavaScriptEnabled")
-    val webView: WebView by lazy {
+    private fun create(): WebView =
         WebView(act).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -160,7 +162,6 @@ class BrowserState(private val act: MainActivity) {
                 }
             }
         }
-    }
 
     fun load(input: String) {
         val t = input.trim()
