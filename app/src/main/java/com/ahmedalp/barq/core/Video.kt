@@ -2,6 +2,7 @@ package com.ahmedalp.barq.core
 
 import android.content.Context
 import android.util.Log
+import app.barq.engine.Naming
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -68,10 +69,14 @@ object Video {
         val entries: List<Entry>,
     )
 
+    fun isStream(url: String) = STREAM.containsMatchIn(url)
+    private val STREAM = Regex("""\.(m3u8|mpd)(\?|#|$)""", RegexOption.IGNORE_CASE)
+
     private fun baseRequest(url: String, headers: Map<String, String>): YoutubeDLRequest {
         val r = YoutubeDLRequest(url)
         headers["Referer"]?.let { r.addOption("--referer", it) }
         headers["User-Agent"]?.let { r.addOption("--user-agent", it) }
+        headers["Origin"]?.let { r.addOption("--add-header", "Origin:$it") }
         val cookies = headers["Cookie"] ?: Http.cookiesFor(url)
         if (!cookies.isNullOrBlank()) r.addOption("--add-header", "Cookie:$cookies")
         r.addOption("--no-warnings")
@@ -165,11 +170,13 @@ object Video {
      */
     fun download(
         context: Context, id: String, url: String, dir: File, height: Int, audio: String,
-        headers: Map<String, String>, onTick: (Tick) -> Unit,
+        headers: Map<String, String>, title: String = "", onTick: (Tick) -> Unit,
     ): File {
         ensure(context)
         val r = baseRequest(url, headers)
-        r.addOption("-o", File(dir, "%(title).150B [%(id)s].%(ext)s").absolutePath)
+        // A bare stream (master.m3u8) has no title of its own: name it after the page it came from.
+        val name = if (isStream(url) && title.isNotBlank()) Naming.sanitize(title).take(150) else "%(title).150B [%(id)s]"
+        r.addOption("-o", File(dir, "$name.%(ext)s").absolutePath)
         r.addOption("--no-playlist")
         r.addOption("--no-mtime")
         r.addOption("--continue")

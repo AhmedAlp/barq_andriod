@@ -243,9 +243,10 @@ private fun Modifier.matchParentSizeCompat(): Modifier = this.then(Modifier.fill
 
 private fun analyze(act: MainActivity, url: String): Look {
     val str = { id: Int -> act.getString(id) }
-    if (VIDEO_SITES.containsMatchIn(url)) {
+    val h = act.addHeaders
+    if (VIDEO_SITES.containsMatchIn(url) || Video.isStream(url)) {
         return try {
-            Look.Vid(Video.info(act, url, playlistLimit = 500))
+            Look.Vid(Video.info(act, url, h, playlistLimit = 500))
         } catch (e: Throwable) {
             Look.Error(e.message?.lines()?.lastOrNull { it.contains("ERROR") }?.removePrefix("ERROR: ") ?: str(R.string.video_failed))
         }
@@ -256,15 +257,16 @@ private fun analyze(act: MainActivity, url: String): Look {
     } catch (e: Throwable) {
         // Some servers refuse range probes: let yt-dlp try, then report.
         return try {
-            Look.Vid(Video.info(act, url))
+            Look.Vid(Video.info(act, url, h))
         } catch (e2: Throwable) {
             Look.Error(act.getString(R.string.link_failed, e.message ?: e.javaClass.simpleName))
         }
     }
     val isPage = info.contentType.startsWith("text/html") || info.contentType.startsWith("application/xhtml")
-    if (!isPage) return Look.File(info)
+    val isStream = Regex("mpegurl|dash\\+xml", RegexOption.IGNORE_CASE).containsMatchIn(info.contentType)
+    if (!isPage && !isStream) return Look.File(info)
     return try {
-        Look.Vid(Video.info(act, url))
+        Look.Vid(Video.info(act, url, h))
     } catch (e: Throwable) {
         Look.NoVideo(str(R.string.no_video_on_page))
     }

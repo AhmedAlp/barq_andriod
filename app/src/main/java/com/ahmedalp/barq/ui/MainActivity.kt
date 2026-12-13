@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,7 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
+import com.ahmedalp.barq.R
 import com.ahmedalp.barq.barq
+import com.ahmedalp.barq.data.Kind
 import com.ahmedalp.barq.follow.Follows
 
 enum class Screen { HOME, SETTINGS, FOLLOWS, HISTORY, BROWSER }
@@ -92,8 +95,10 @@ class MainActivity : AppCompatActivity() {
                     if (target.startsWith("http")) {
                         if (data.host == "open") openBrowser(target)
                         else {
-                            addHeaders = data.getQueryParameter("referer")?.takeIf { it.startsWith("http") }?.let { mapOf("Referer" to it) } ?: emptyMap()
-                            show(target)
+                            addHeaders = headersFrom(data)
+                            val kind = data.getQueryParameter("kind")
+                            if (data.getQueryParameter("direct") == "1" && kind != null) startDirect(target, kind, data)
+                            else show(target)
                         }
                     }
                 } else intent.dataString?.let { if (it.startsWith("http")) show(it) }
@@ -103,6 +108,32 @@ class MainActivity : AppCompatActivity() {
         }
         intent.getStringExtra(EXTRA_ITEM)?.let { openItem.value = it; screen.value = Screen.HOME }
         intent.action = null
+    }
+
+    /** What the add-on saw the browser send with the file: the site checks these before serving it. */
+    private fun headersFrom(data: Uri): Map<String, String> {
+        val h = mutableMapOf<String, String>()
+        data.getQueryParameter("referer")?.takeIf { it.startsWith("http") }?.let { h["Referer"] = it }
+        data.getQueryParameter("origin")?.takeIf { it.startsWith("http") }?.let { h["Origin"] = it }
+        data.getQueryParameter("ua")?.takeIf { it.isNotBlank() }?.let { h["User-Agent"] = it }
+        data.getQueryParameter("cookie")?.takeIf { it.isNotBlank() }?.let { h["Cookie"] = it }
+        return h
+    }
+
+    /** A file or stream the add-on caught while it played: download it now, without asking again. */
+    private fun startDirect(url: String, kind: String, data: Uri) {
+        val m = barq.manager
+        val title = data.getQueryParameter("title").orEmpty().trim()
+        val page = data.getQueryParameter("page")?.takeIf { it.startsWith("http") }
+        val item = if (kind == "stream") {
+            m.add(url, Kind.VIDEO, title = title, headers = addHeaders, pageUrl = page, height = barq.settings.videoHeight)
+        } else {
+            m.add(url, Kind.FILE, title = title, headers = addHeaders, pageUrl = page)
+        }
+        addHeaders = emptyMap()
+        Toast.makeText(this, getString(R.string.downloading_x, title.ifBlank { url.substringBefore('?').substringAfterLast('/') }), Toast.LENGTH_SHORT).show()
+        screen.value = Screen.HOME
+        openItem.value = item.id
     }
 
     fun openBrowser(url: String?) {

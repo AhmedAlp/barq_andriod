@@ -6,13 +6,11 @@
   const BOLT = '<svg viewBox="0 0 256 256" width="26" height="26"><path fill="#fff" d="M150 30 L78 132 H122 L106 176 H86 L128 226 L170 176 H150 L180 104 H136 Z"/></svg>';
   const t = (en, ar, tr) => (navigator.language || "en").startsWith("ar") ? ar : (navigator.language || "").startsWith("tr") ? tr : en;
 
-  function link(url) {
-    const q = new URLSearchParams({ url, referer: location.href, title: document.title.slice(0, 200) });
-    return "barq://download?" + q.toString();
-  }
-  function send(url) {
+  // item: {url, kind, referer, origin, cookie, ua}. With a kind, Barq downloads it straight away.
+  async function send(item) {
+    const href = await browser.runtime.sendMessage({ type: "barq-link", item, page: location.href, title: document.title });
     const a = document.createElement("a");
-    a.href = link(url);
+    a.href = href;
     a.style.display = "none";
     document.body.appendChild(a);
     a.click();
@@ -63,23 +61,31 @@
 
     async function open() {
       panel.textContent = "";
-      panel.append(row(t("Download this page's video", "تنزيل فيديو هذه الصفحة", "Bu sayfanın videosunu indir"), document.title || location.href, () => send(location.href)));
       const list = await browser.runtime.sendMessage({ type: "barq-list" });
-      const vids = Array.from(document.querySelectorAll("video[src],audio[src],video source[src]"))
-        .map((v) => v.src).filter((u) => u && /^https?:/.test(u));
       const all = [...list];
-      vids.forEach((u) => { if (!all.some((x) => x.url === u)) all.push({ url: u, kind: "video" }); });
+      Array.from(document.querySelectorAll("video[src],audio[src],video source[src]"))
+        .map((v) => v.src).filter((u) => u && /^https?:/.test(u))
+        .forEach((u) => { if (!all.some((x) => x.url === u)) all.push({ url: u, kind: "video", referer: location.href }); });
+      const pageRow = () => row(t("Look for the video on this page", "البحث عن الفيديو في هذه الصفحة", "Bu sayfada videoyu ara"), document.title || location.href, () => send({ url: location.href }));
       if (!all.length) {
+        panel.append(pageRow());
         const m = document.createElement("div");
         m.className = "muted";
         m.textContent = t("Play the video, then tap the button again to see its file.", "شغّل الفيديو ثم اضغط الزر مرة أخرى لرؤية ملفه.", "Videoyu oynat, sonra dosyasını görmek için düğmeye tekrar dokun.");
         panel.append(m);
+      } else {
+        // The stream the player loaded is almost always the one wanted: offer it first, in one tap.
+        const best = all.find((x) => x.kind === "stream") || all[all.length - 1];
+        const top = row(t("Download this video", "تنزيل هذا الفيديو", "Bu videoyu indir"), document.title || best.url, () => send(best));
+        top.style.background = "#24324d";
+        panel.append(top);
+        all.slice().reverse().filter((x) => x !== best).forEach((x) => {
+          const label = x.kind === "stream" ? t("Video stream", "بث فيديو", "Video akışı") : x.kind === "audio" ? t("Audio file", "ملف صوتي", "Ses dosyası") : t("Video file", "ملف فيديو", "Video dosyası");
+          const name = decodeURIComponent((x.url.split("?")[0].split("/").pop() || x.url)).slice(0, 80);
+          panel.append(row(label, name, () => send(x)));
+        });
+        panel.append(pageRow());
       }
-      all.slice().reverse().forEach((x) => {
-        const label = x.kind === "stream" ? t("Video stream", "بث فيديو", "Video akışı") : x.kind === "audio" ? t("Audio file", "ملف صوتي", "Ses dosyası") : t("Video file", "ملف فيديو", "Video dosyası");
-        const name = decodeURIComponent((x.url.split("?")[0].split("/").pop() || x.url)).slice(0, 80);
-        panel.append(row(label, name, () => send(x.url)));
-      });
       const hide = document.createElement("div");
       hide.className = "hide";
       hide.textContent = t("Hide the button on ", "إخفاء الزر في ", "Düğmeyi gizle: ") + site;

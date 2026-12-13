@@ -292,7 +292,7 @@ class DownloadManager(private val app: BarqApp) {
     private fun runVideo(item: Item): File? {
         val dir = Paths.videoFolder(settings, item.audio.isNotEmpty())
         return try {
-            val f = Video.download(app, item.id, item.url, dir, item.height, item.audio, item.headers) { t ->
+            val f = Video.download(app, item.id, item.url, dir, item.height, item.audio, item.headers, item.title) { t ->
                 if (get(item.id)?.status != Status.RUNNING) return@download
                 val total = if (t.total > 0) t.total else item.total
                 val done = if (total > 0) (total * t.percent / 100).toLong() else 0
