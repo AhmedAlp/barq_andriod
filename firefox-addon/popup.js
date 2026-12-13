@@ -20,6 +20,15 @@
   const found = await browser.runtime.sendMessage({ type: "barq-list", tabId: tab.id });
   const best = found.find((x) => x.kind === "stream") || found[found.length - 1];
   if (best) row(t("Download this video", "تنزيل هذا الفيديو", "Bu videoyu indir"), tab.title || best.url, best);
+  if (best) {
+    const r = document.createElement("div");
+    r.className = "row";
+    const b = document.createElement("b"); b.textContent = t("Save in Firefox (if Barq gets an error)", "الحفظ عبر فايرفوكس (إذا ظهر خطأ في برق)", "Firefox ile kaydet (Barq hata verirse)");
+    const s = document.createElement("small"); s.textContent = t("Progress shows on the page's Barq button", "يظهر التقدّم على زر برق في الصفحة", "İlerleme sayfadaki Barq düğmesinde görünür");
+    r.append(b, s);
+    r.onclick = async () => { await browser.runtime.sendMessage({ type: "barq-grab-start", item: best, title: tab.title, tabId: tab.id }); window.close(); };
+    list.append(r);
+  }
   found.slice().reverse().filter((x) => x !== best).forEach((x) => row(x.kind, decodeURIComponent(x.url.split("?")[0].split("/").pop() || x.url).slice(0, 80), x));
   row(t("Look for the video on this page", "البحث عن الفيديو في هذه الصفحة", "Bu sayfada videoyu ara"), tab.title || tab.url, { url: tab.url });
   const host = new URL(tab.url).hostname;

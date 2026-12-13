@@ -40,6 +40,7 @@ function remember(d, type) {
     ua: navigator.userAgent,
     headers: h.headers || null,
     exact: !!h.exact,
+    frameId: d.frameId || 0,
   };
   const old = list.find((x) => x.url.split("?")[0] === key);
   if (old) { if ((!old.exact && entry.exact) || (!old.cookie && entry.cookie)) Object.assign(old, entry); return; }
@@ -111,4 +112,37 @@ function barqLink(x, page, title) {
 }
 browser.runtime.onMessage.addListener((msg) => {
   if (msg.type === "barq-link") return Promise.resolve(barqLink(msg.item, msg.page, msg.title));
+});
+
+// "Save in Firefox": the frame that played the stream downloads it itself (see grab.js), then it is saved here.
+const jobs = new Map(); // job -> {tabId, title}
+let jobSeq = 0;
+const tell = (tabId, msg) => browser.tabs.sendMessage(tabId, msg, { frameId: 0 }).catch(() => {});
+const fileName = (t) => (t || "video").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "video";
+
+browser.runtime.onMessage.addListener((msg, sender) => {
+  if (msg.type === "barq-grab-start") {
+    const tabId = msg.tabId ?? sender.tab.id;
+    const job = ++jobSeq;
+    jobs.set(job, { tabId, title: msg.title });
+    const it = msg.item;
+    tell(tabId, { type: "barq-status", pct: 0 });
+    browser.tabs.sendMessage(tabId, { type: "barq-grab", job, url: it.url, kind: it.kind }, { frameId: it.frameId || 0 })
+      .catch(() => browser.tabs.sendMessage(tabId, { type: "barq-grab", job, url: it.url, kind: it.kind }, { frameId: 0 }))
+      .catch((e) => tell(tabId, { type: "barq-status", error: String(e.message || e) }));
+    return Promise.resolve(job);
+  }
+  const j = jobs.get(msg.job);
+  if (!j) return;
+  if (msg.type === "barq-progress") {
+    tell(j.tabId, { type: "barq-status", pct: msg.pct, error: msg.error });
+    if (msg.error) jobs.delete(msg.job);
+  } else if (msg.type === "barq-save") {
+    jobs.delete(msg.job);
+    const url = URL.createObjectURL(msg.blob);
+    browser.downloads.download({ url, filename: fileName(j.title) + "." + msg.ext })
+      .then(() => tell(j.tabId, { type: "barq-status", done: true }))
+      .catch((e) => tell(j.tabId, { type: "barq-status", error: String(e.message || e) }))
+      .finally(() => setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000));
+  }
 });

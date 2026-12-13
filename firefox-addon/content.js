@@ -46,6 +46,7 @@
     const btn = root.querySelector(".btn");
     const badge = root.querySelector(".badge");
     const panel = root.querySelector(".panel");
+    let busy = false;
 
     function row(title, sub, onClick) {
       const r = document.createElement("div");
@@ -79,6 +80,10 @@
         const top = row(t("Download this video", "تنزيل هذا الفيديو", "Bu videoyu indir"), document.title || best.url, () => send(best));
         top.style.background = "#24324d";
         panel.append(top);
+        // For sites that refuse outside apps (an error like "403 Forbidden" in Barq): Firefox fetches it itself.
+        panel.append(row(t("Save in Firefox (if Barq gets an error)", "الحفظ عبر فايرفوكس (إذا ظهر خطأ في برق)", "Firefox ile kaydet (Barq hata verirse)"),
+          t("Downloads here while the page stays open", "يُنزَّل هنا ما دامت الصفحة مفتوحة", "Sayfa açık kaldıkça burada iner"),
+          () => browser.runtime.sendMessage({ type: "barq-grab-start", item: best, title: document.title })));
         all.slice().reverse().filter((x) => x !== best).forEach((x) => {
           const label = x.kind === "stream" ? t("Video stream", "بث فيديو", "Video akışı") : x.kind === "audio" ? t("Audio file", "ملف صوتي", "Ses dosyası") : t("Video file", "ملف فيديو", "Video dosyası");
           const name = decodeURIComponent((x.url.split("?")[0].split("/").pop() || x.url)).slice(0, 80);
@@ -104,7 +109,13 @@
     });
     document.addEventListener("click", () => { panel.style.display = "none"; });
     browser.runtime.onMessage.addListener((msg) => {
-      if (msg.type === "barq-found") { badge.textContent = msg.count; badge.style.display = "flex"; }
+      if (msg.type === "barq-found" && !busy) { badge.textContent = msg.count; badge.style.display = "flex"; }
+      if (msg.type === "barq-status") {
+        badge.style.display = "flex";
+        if (msg.error) { busy = false; badge.textContent = "!"; alert(t("Barq couldn't save the video: ", "تعذّر على برق حفظ الفيديو: ", "Barq videoyu kaydedemedi: ") + msg.error); }
+        else if (msg.done) { busy = false; badge.textContent = "✓"; }
+        else { busy = true; badge.textContent = (msg.pct || 0) + "%"; }
+      }
     });
     (document.body || document.documentElement).appendChild(host);
   }
