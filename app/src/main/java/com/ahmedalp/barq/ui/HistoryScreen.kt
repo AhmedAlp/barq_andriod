@@ -89,10 +89,19 @@ class BarqWidget : AppWidgetProvider() {
 
     companion object {
         private var last = 0L
+        private var pending = false
+        private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
 
         fun refresh(context: Context) {
             val now = System.currentTimeMillis()
-            if (now - last < 1500) return
+            if (now - last < 1500) {
+                // Too soon: draw once more a moment later so the last change isn't lost.
+                if (!pending) {
+                    pending = true
+                    handler.postDelayed({ pending = false; refresh(context) }, 1600)
+                }
+                return
+            }
             last = now
             try {
                 val mgr = AppWidgetManager.getInstance(context)

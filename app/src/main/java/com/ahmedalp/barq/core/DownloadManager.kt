@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import app.barq.engine.Downloader
 import app.barq.engine.Naming
 import app.barq.engine.RateLimiter
+import app.barq.engine.USER_AGENT
 import app.barq.engine.Watch
 import com.ahmedalp.barq.BarqApp
 import com.ahmedalp.barq.data.HistoryEntry
@@ -312,7 +313,7 @@ class DownloadManager(private val app: BarqApp) {
     }
 
     private fun findMediaOnPage(url: String, headers: Map<String, String>): String? = try {
-        val b = Request.Builder().url(url).header("User-Agent", app.barq.engine.USER_AGENT)
+        val b = Request.Builder().url(url).header("User-Agent", USER_AGENT)
         (headers["Cookie"] ?: Http.cookiesFor(url))?.let { b.header("Cookie", it) }
         val html = Http.client.newCall(b.build()).execute().use { it.body?.string() ?: "" }
         Watch.extractLinks(html, url).map { it.url }

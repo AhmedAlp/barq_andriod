@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.barq.engine.Naming
 import com.ahmedalp.barq.R
 import com.ahmedalp.barq.barq
 import com.ahmedalp.barq.core.Notifier
@@ -114,7 +115,7 @@ fun DetailsSheet(act: MainActivity, item: Item, live: Live?, onClose: () -> Unit
                         m.add(item.url, item.kind, title = item.title, height = item.height, audio = item.audio, headers = item.headers, thumbnail = item.thumbnail)
                         onClose()
                     }
-                    if (app.barq.engine.Naming.category(item.name) == "Video") {
+                    if (Naming.category(item.name) == "Video") {
                         Action(Icons.Filled.AutoFixHigh, stringResource(R.string.fix_video)) { m.fixVideo(item.id) }
                     }
                 }
