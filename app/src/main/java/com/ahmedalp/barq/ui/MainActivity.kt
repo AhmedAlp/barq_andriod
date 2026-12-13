@@ -1,0 +1,125 @@
+package com.ahmedalp.barq.ui
+
+import android.Manifest
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.core.content.ContextCompat
+import com.ahmedalp.barq.barq
+import com.ahmedalp.barq.follow.Follows
+
+enum class Screen { HOME, SETTINGS, FOLLOWS, HISTORY }
+
+class MainActivity : AppCompatActivity() {
+    /** A link waiting to be shown in the Add sheet (from Share, the tile, the widget or the clipboard card). */
+    val addUrl = mutableStateOf<String?>(null)
+    val openItem = mutableStateOf<String?>(null)
+    val clipOffer = mutableStateOf<String?>(null)
+    val screen = mutableStateOf(Screen.HOME)
+    private var readClipOnFocus = false
+
+    private val askPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        Follows.init(this)
+        askPermissions()
+        handle(intent)
+        setContent {
+            val settingsVersion by barq.settings.version.collectAsState()
+            val theme = remember(settingsVersion) { barq.settings.theme }
+            BarqTheme(theme) {
+                val s = screen.value
+                BackHandler(enabled = s != Screen.HOME) { screen.value = Screen.HOME }
+                AnimatedContent(targetState = s, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "screen") { target ->
+                    when (target) {
+                        Screen.HOME -> HomeScreen(this@MainActivity)
+                        Screen.SETTINGS -> SettingsScreen(this@MainActivity) { screen.value = Screen.HOME }
+                        Screen.FOLLOWS -> FollowScreen(this@MainActivity) { screen.value = Screen.HOME }
+                        Screen.HISTORY -> HistoryScreen(this@MainActivity) { screen.value = Screen.HOME }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun askPermissions() {
+        val want = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 33) want += Manifest.permission.POST_NOTIFICATIONS
+        if (Build.VERSION.SDK_INT <= 29) want += Manifest.permission.WRITE_EXTERNAL_STORAGE
+        val missing = want.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) askPermission.launch(missing.toTypedArray())
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(intent: Intent?) {
+        intent ?: return
+        when (intent.action) {
+            Intent.ACTION_SEND -> {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+                extractUrl(text)?.let { show(it) }
+            }
+            Intent.ACTION_VIEW -> intent.dataString?.let { if (it.startsWith("http")) show(it) }
+            ACTION_ADD_CLIPBOARD -> readClipOnFocus = true // Android only lets us read the clipboard once we have focus
+        }
+        intent.getStringExtra(EXTRA_ITEM)?.let { openItem.value = it; screen.value = Screen.HOME }
+        intent.action = null
+    }
+
+    private fun show(url: String) {
+        screen.value = Screen.HOME
+        addUrl.value = url
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) return
+        val clip = readClipboard()
+        if (readClipOnFocus) {
+            readClipOnFocus = false
+            show(clip ?: "")
+            return
+        }
+        // Offer copied links once (like the desktop "copy to download" card).
+        val s = barq.settings
+        if (clip != null && s.clipboardOffer && clip != s.lastClip && addUrl.value == null) {
+            s.lastClip = clip
+            if (barq.manager.findInList(clip) == null) clipOffer.value = clip
+        }
+    }
+
+    fun readClipboard(): String? = try {
+        val cm = getSystemService(ClipboardManager::class.java)
+        val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+        text?.let { extractUrl(it) }
+    } catch (e: Exception) {
+        null
+    }
+
+    companion object {
+        const val ACTION_ADD_CLIPBOARD = "com.ahmedalp.barq.ADD_CLIPBOARD"
+        const val EXTRA_ITEM = "item"
+        private val URL = Regex("https?://[^\\s<>\"']+", RegexOption.IGNORE_CASE)
+        fun extractUrl(text: String): String? = URL.find(text)?.value?.trimEnd('.', ',', ')', ']', '!', '?')
+    }
+}
