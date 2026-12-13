@@ -100,6 +100,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import app.barq.engine.Naming
 import app.barq.engine.Watch
 import com.ahmedalp.barq.R
+import com.ahmedalp.barq.core.AdBlock
 import com.ahmedalp.barq.barq
 import com.ahmedalp.barq.data.FollowKind
 import com.ahmedalp.barq.data.Kind
