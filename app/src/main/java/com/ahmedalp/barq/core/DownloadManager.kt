@@ -256,7 +256,11 @@ class DownloadManager(private val app: BarqApp) {
     }
 
     private fun shortError(e: Throwable): String {
-        val m = (e.message ?: e.javaClass.simpleName).lines().lastOrNull { it.contains("ERROR") } ?: (e.message ?: e.javaClass.simpleName)
+        val msg = e.message ?: e.javaClass.simpleName
+        val lines = msg.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        // A Python traceback ends with the real reason ("ValueError: …"); the first lines are only the call stack.
+        val m = lines.lastOrNull { it.startsWith("ERROR") }
+            ?: if ("Traceback (most recent call last)" in msg) lines.lastOrNull() ?: msg else msg
         return m.removePrefix("ERROR: ").trim().take(300)
     }
 

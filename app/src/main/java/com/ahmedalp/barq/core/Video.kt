@@ -72,21 +72,63 @@ object Video {
     fun isStream(url: String) = STREAM.containsMatchIn(url)
     private val STREAM = Regex("""\.(m3u8|mpd)(\?|#|$)""", RegexOption.IGNORE_CASE)
 
-    private fun baseRequest(url: String, headers: Map<String, String>): YoutubeDLRequest {
+    private fun baseRequest(context: Context, url: String, headers: Map<String, String>, tag: String): YoutubeDLRequest {
         val r = YoutubeDLRequest(url)
         headers["Referer"]?.let { r.addOption("--referer", it) }
         headers["User-Agent"]?.let { r.addOption("--user-agent", it) }
         headers["Origin"]?.let { r.addOption("--add-header", "Origin:$it") }
+        // Cookies go in a cookie file, never as a "Cookie:" header: yt-dlp parses that header itself and
+        // crashes (a bare Python traceback) on cookie names it reads as attributes, such as "expires" or "path".
         val cookies = headers["Cookie"] ?: Http.cookiesFor(url)
-        if (!cookies.isNullOrBlank()) r.addOption("--add-header", "Cookie:$cookies")
+        cookieFile(context, url, cookies, tag)?.let { r.addOption("--cookies", it.absolutePath) }
         r.addOption("--no-warnings")
         return r
+    }
+
+    /** The cookies in Netscape format, scoped to the link's host and its subdomains. */
+    private fun cookieFile(context: Context, url: String, cookies: String?, tag: String): File? {
+        if (cookies.isNullOrBlank()) return null
+        val host = try { java.net.URI(url).host } catch (e: Exception) { null } ?: return null
+        val secure = if (url.startsWith("https", true)) "TRUE" else "FALSE"
+        val expires = System.currentTimeMillis() / 1000 + 7 * 86400
+        val lines = cookies.split(';').mapNotNull { part ->
+            val i = part.indexOf('=')
+            if (i <= 0) return@mapNotNull null
+            val name = part.substring(0, i).trim()
+            val value = part.substring(i + 1).trim()
+            if (name.isEmpty() || name.any { it.isWhitespace() || it.isISOControl() } || value.any { it == '\t' || it.isISOControl() }) return@mapNotNull null
+            ".$host\tTRUE\t/\t$secure\t$expires\t$name\t$value"
+        }
+        if (lines.isEmpty()) return null
+        val f = File(context.cacheDir, "ytdlp-cookies-$tag.txt")
+        f.writeText("# Netscape HTTP Cookie File\n" + lines.joinToString("\n") + "\n")
+        return f
+    }
+
+    /** yt-dlp died with a Python traceback instead of reporting an ERROR line. */
+    private fun crashed(e: Throwable): Boolean {
+        val m = e.message ?: return false
+        return "Traceback (most recent call last)" in m && m.lines().none { it.startsWith("ERROR:") }
+    }
+
+    /** Runs [block] with the add-on's headers; if yt-dlp crashes on them, once more with only the Referer. */
+    private fun <T> withFallback(headers: Map<String, String>, block: (Map<String, String>) -> T): T = try {
+        block(headers)
+    } catch (e: Throwable) {
+        if (!crashed(e) || headers["Cookie"] == "") throw e
+        val plain = headers.filterKeys { it == "Referer" || it == "User-Agent" }
+        Log.w("Barq", "yt-dlp crashed with the page's headers, trying without them", e)
+        block(plain + ("Cookie" to ""))
     }
 
     /** Title, thumbnail, available qualities with sizes; playlists come back flat (entries only). */
     fun info(context: Context, url: String, headers: Map<String, String> = emptyMap(), playlistLimit: Int = 0): Info {
         ensure(context)
-        val r = baseRequest(url, headers)
+        return withFallback(headers) { h -> infoWith(context, url, h, playlistLimit) }
+    }
+
+    private fun infoWith(context: Context, url: String, headers: Map<String, String>, playlistLimit: Int): Info {
+        val r = baseRequest(context, url, headers, "info-" + url.hashCode().toUInt())
         r.addOption("-J")
         r.addOption("--flat-playlist")
         if (playlistLimit > 0) r.addOption("--playlist-end", playlistLimit)
@@ -173,9 +215,16 @@ object Video {
         headers: Map<String, String>, title: String = "", onTick: (Tick) -> Unit,
     ): File {
         ensure(context)
-        val r = baseRequest(url, headers)
+        return withFallback(headers) { h -> downloadWith(context, id, url, dir, height, audio, h, title, onTick) }
+    }
+
+    private fun downloadWith(
+        context: Context, id: String, url: String, dir: File, height: Int, audio: String,
+        headers: Map<String, String>, title: String, onTick: (Tick) -> Unit,
+    ): File {
+        val r = baseRequest(context, url, headers, id)
         // A bare stream (master.m3u8) has no title of its own: name it after the page it came from.
-        val name = if (isStream(url) && title.isNotBlank()) Naming.sanitize(title).take(150) else "%(title).150B [%(id)s]"
+        val name = if (isStream(url) && title.isNotBlank()) Naming.sanitize(title).take(150).replace("%", "%%") else "%(title).150B [%(id)s]"
         r.addOption("-o", File(dir, "$name.%(ext)s").absolutePath)
         r.addOption("--no-playlist")
         r.addOption("--no-mtime")
