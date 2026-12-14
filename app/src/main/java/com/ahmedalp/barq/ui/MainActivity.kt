@@ -47,7 +47,11 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         Follows.init(this)
         askPermissions()
-        handle(intent)
+        // Android keeps the intent that first opened Barq (a barq:// link from the add-on, a shared link) and
+        // hands it over again when it rebuilds the screen: after an update, after the phone freed memory, or when
+        // Barq is opened from recent apps. That intent was already handled, so it must not start the download again.
+        val rebuilt = savedInstanceState != null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        if (!rebuilt) handle(intent)
         setContent {
             val settingsVersion by barq.settings.version.collectAsState()
             val theme = remember(settingsVersion) { barq.settings.theme }
@@ -130,6 +134,13 @@ class MainActivity : AppCompatActivity() {
     /** A file or stream the add-on caught while it played: download it now, without asking again. */
     private fun startDirect(url: String, kind: String, data: Uri) {
         val m = barq.manager
+        // The same link again (tapped twice, or the old intent handed over once more): show it, don't add a copy.
+        m.findInList(url)?.takeIf { it.status != com.ahmedalp.barq.data.Status.FAILED }?.let {
+            addHeaders = emptyMap()
+            screen.value = Screen.HOME
+            openItem.value = it.id
+            return
+        }
         val title = data.getQueryParameter("title").orEmpty().trim()
         val page = data.getQueryParameter("page")?.takeIf { it.startsWith("http") }
         val item = if (kind == "stream") {
