@@ -63,6 +63,7 @@ class Settings(context: Context) {
     var wifiOnly: Boolean get() = bool("wifi_only", false); set(v) = setBool("wifi_only", v)
     var chargingOnly: Boolean get() = bool("charging_only", false); set(v) = setBool("charging_only", v)
     var sortByType: Boolean get() = bool("sort_by_type", true); set(v) = setBool("sort_by_type", v)
+    var quickShare: Boolean get() = bool("quick_share", true); set(v) = setBool("quick_share", v)
     var fixVideos: Boolean get() = bool("fix_videos", true); set(v) = setBool("fix_videos", v)
     var showInGallery: Boolean get() = bool("gallery", true); set(v) = setBool("gallery", v)
     var clipboardOffer: Boolean get() = bool("clipboard", true); set(v) = setBool("clipboard", v)

@@ -233,4 +233,7 @@
         <item quantity="one">%1$d link to watch on “%2$s”</item>
         <item quantity="other">%1$d links to watch on “%2$s”</item>
     </plurals>
+    <string name="quick_share">Shared links download at once</string>
+    <string name="quick_share_desc">Share → Barq starts in your default quality and you stay in YouTube or Facebook. Off: Barq opens so you can choose.</string>
+    <string name="already_in_list">Already in your list</string>
 </resources>

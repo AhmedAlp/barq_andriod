@@ -104,7 +104,7 @@ fun AddSheet(act: MainActivity, initial: String, onClose: () -> Unit) {
         if (u == null) {
             look = Look.Idle; return@LaunchedEffect
         }
-        delay(450)
+        if (url != initial) delay(450) // wait for typing to stop; a shared or pasted link is checked at once
         look = Look.Loading
         look = withContext(Dispatchers.IO) { analyze(act, u) }
         (look as? Look.File)?.let { name = it.info.filename }

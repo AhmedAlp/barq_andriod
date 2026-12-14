@@ -33,6 +33,8 @@ class BarqApp : Application() {
         createChannels()
         scope.launch(Dispatchers.IO) {
             Video.init(this@BarqApp)
+            // Updating replaces yt-dlp's files: wait so it doesn't slow down a link opened right at start.
+            kotlinx.coroutines.delay(60_000)
             if (settings.autoUpdateYtdlp && System.currentTimeMillis() - settings.lastYtdlpUpdate > 24 * 3600_000L) {
                 runCatching { Video.update(this@BarqApp) }
             }

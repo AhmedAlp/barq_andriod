@@ -88,6 +88,7 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
                     LIMITS.indexOf(s.speedLimit).coerceAtLeast(0), 0 until LIMITS.size,
                 ) { s.speedLimit = LIMITS[it] }
                 Toggle(stringResource(R.string.sort_by_type), Paths.root().path.substringAfter("/0/"), s.sortByType) { s.sortByType = it }
+                Toggle(stringResource(R.string.quick_share), stringResource(R.string.quick_share_desc), s.quickShare) { s.quickShare = it }
                 Toggle(stringResource(R.string.fix_videos), stringResource(R.string.fix_videos_desc), s.fixVideos) { s.fixVideos = it }
                 Toggle(stringResource(R.string.show_in_gallery), null, s.showInGallery) { s.showInGallery = it }
 

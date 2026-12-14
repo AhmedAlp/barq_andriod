@@ -273,4 +273,7 @@
         <item quantity="many">%1$d رابطًا للمراقبة في «%2$s»</item>
         <item quantity="other">%1$d رابط للمراقبة في «%2$s»</item>
     </plurals>
+    <string name="quick_share">تنزيل الروابط المشاركة فورًا</string>
+    <string name="quick_share_desc">مشاركة ← برق يبدأ التنزيل بالجودة الافتراضية وتبقى في يوتيوب أو فيسبوك. عند الإيقاف: يفتح برق لتختار.</string>
+    <string name="already_in_list">موجود في قائمتك بالفعل</string>
 </resources>

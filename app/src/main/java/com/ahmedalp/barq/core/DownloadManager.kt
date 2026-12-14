@@ -298,6 +298,11 @@ class DownloadManager(private val app: BarqApp) {
         return try {
             val f = Video.download(app, item.id, item.url, dir, item.height, item.audio, item.headers, item.title) { t ->
                 if (get(item.id)?.status != Status.RUNNING) return@download
+                // A one-tap share has no title yet: take it from the file name yt-dlp picks.
+                if (get(item.id)?.title.isNullOrBlank()) DEST.find(t.line)?.let { d ->
+                    val n = File(d.groupValues[1].trim()).nameWithoutExtension.replace(Regex("""\.f\d+$"""), "").replace(Regex(""" \[[^\]]+]$"""), "")
+                    if (n.isNotBlank()) edit(item.id) { it.copy(title = n) }
+                }
                 val total = if (t.total > 0) t.total else item.total
                 val done = if (total > 0) (total * t.percent / 100).toLong() else 0
                 edit(item.id, persist = false) { it.copy(total = total, done = done) }
@@ -315,6 +320,8 @@ class DownloadManager(private val app: BarqApp) {
             runFile(get(item.id)!!)
         }
     }
+
+    private val DEST = Regex("""Destination:\s*(.+)$""")
 
     private fun findMediaOnPage(url: String, headers: Map<String, String>): String? = try {
         val b = Request.Builder().url(url).header("User-Agent", USER_AGENT)

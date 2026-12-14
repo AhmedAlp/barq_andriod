@@ -69,6 +69,8 @@ object Video {
         val entries: List<Entry>,
     )
 
+    private val MIX = Regex("[?&]v=[^&]+.*[?&]list=RD|[?&]list=RD[^&]*.*[?&]v=", RegexOption.IGNORE_CASE)
+
     fun isStream(url: String) = STREAM.containsMatchIn(url)
     private val STREAM = Regex("""\.(m3u8|mpd)(\?|#|$)""", RegexOption.IGNORE_CASE)
 
@@ -87,6 +89,9 @@ object Video {
         val cookies = headers["Cookie"] ?: Http.cookiesFor(url)
         cookieFile(context, url, cookies, tag)?.let { r.addOption("--cookies", it.absolutePath) }
         r.addOption("--no-warnings")
+        // Keep yt-dlp's cache. Without --cache-dir the library passes --no-cache-dir, so every YouTube check
+        // downloaded and decoded YouTube's player code again (several seconds on a phone).
+        r.addOption("--cache-dir", File(context.cacheDir, "yt-dlp").apply { mkdirs() }.absolutePath)
         return r
     }
 
@@ -136,7 +141,9 @@ object Video {
         val r = baseRequest(context, url, headers, "info-" + url.hashCode().toUInt())
         r.addOption("-J")
         r.addOption("--flat-playlist")
-        if (playlistLimit > 0) r.addOption("--playlist-end", playlistLimit)
+        // A video inside an auto-made mix (list=RD…) is a single video: the mix itself never ends.
+        if (MIX.containsMatchIn(url)) r.addOption("--no-playlist")
+        else if (playlistLimit > 0) r.addOption("--playlist-end", playlistLimit)
         val out = YoutubeDL.getInstance().execute(r, null, null).out
         val j = JSONObject(out.lines().first { it.trimStart().startsWith("{") })
         return parseInfo(url, j)

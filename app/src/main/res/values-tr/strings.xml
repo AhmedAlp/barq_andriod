@@ -233,4 +233,7 @@
         <item quantity="one">“%2$s” sayfasında izlenecek %1$d bağlantı</item>
         <item quantity="other">“%2$s” sayfasında izlenecek %1$d bağlantı</item>
     </plurals>
+    <string name="quick_share">Paylaşılan bağlantılar hemen insin</string>
+    <string name="quick_share_desc">Paylaş → Barq varsayılan kalitede başlar, YouTube veya Facebook\'ta kalırsınız. Kapalı: seçmeniz için Barq açılır.</string>
+    <string name="already_in_list">Zaten listenizde</string>
 </resources>
